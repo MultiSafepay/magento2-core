@@ -58,7 +58,7 @@ class CustomReturnUrlUtilTest extends AbstractTestCase
             [
                 CustomReturnUrlUtil::SUCCESS_URL_TYPE_NAME,
                 'https://test.com/checkout/success?incrementId=100000001&transactionId=1000100100&secureToken='
-                . '7fd5536fc175b8e39bdc800d664ecc341b206eef32c595ba96d462bbbaa3e919',
+                . 'v2.ad2324a8c49745013f8eef32b6d404b0272031c681122ff2b51260f8c96859df',
                 'transactionData' => [
                     'transactionid' => '1000100100',
                 ],

@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Security
+- PLGMAG2V2-924: Secure token is now an HMAC bound to the full order increment ID (prefix `v2.`). Previously only the first 16 characters of the increment ID were taken into account, so with long custom increment IDs a token could validate other orders. Tokens issued by earlier versions are only accepted for increment IDs shorter than 16 characters (not affected by the issue); for IDs of 16 characters or more they are rejected.
 
 ## [3.21.1] - 2026-11-10
 ### Changed
