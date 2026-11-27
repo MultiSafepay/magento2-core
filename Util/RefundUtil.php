@@ -93,7 +93,9 @@ class RefundUtil
     }
 
     /**
-     * Build the adjustment that needs to be refunded
+     * Build the adjustment that needs to be refunded.
+     * The adjustment is the net of adjustment refund minus adjustment fee: a positive value is a refund
+     * (negative unit price), a negative value is a charge (positive unit price).
      *
      * @param array $request
      * @return CartItem
@@ -105,7 +107,7 @@ class RefundUtil
             ->addQuantity(1)
             ->addName(__('Adjustment for refund')->render())
             ->addDescription(__('Adjustment for refund')->render())
-            ->addUnitPriceValue((new UnitPrice(-abs($request['adjustment']))))
+            ->addUnitPriceValue((new UnitPrice(-1 * (float)$request['adjustment'])))
             ->addTaxRate(0);
     }
 

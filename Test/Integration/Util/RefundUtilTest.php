@@ -58,6 +58,34 @@ class RefundUtilTest extends AbstractTestCase
     }
 
     /**
+     * Test that a negative adjustment (fee greater than refund) is built with a positive unit price
+     *
+     * @return void
+     * @throws InvalidArgumentException
+     */
+    public function testBuildAdjustmentWithNegativeAmount()
+    {
+        $result = $this->refundUtil->buildAdjustment(['adjustment' => -3, 'currency' => 'EUR']);
+
+        self::assertEquals(3.0, $result->getUnitPriceValue());
+        self::assertEquals(1, $result->getQuantity());
+        self::assertEquals(0, $result->getTaxRate());
+    }
+
+    /**
+     * Test that a positive adjustment (refund greater than fee) is built with a negative unit price
+     *
+     * @return void
+     * @throws InvalidArgumentException
+     */
+    public function testBuildAdjustmentWithPositiveAmount()
+    {
+        $result = $this->refundUtil->buildAdjustment(['adjustment' => 3.5, 'currency' => 'EUR']);
+
+        self::assertEquals(-3.5, $result->getUnitPriceValue());
+    }
+
+    /**
      * Test if the shipping item is correctly built
      *
      * @magentoDataFixture   Magento/Customer/_files/customer.php
