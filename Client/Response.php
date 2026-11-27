@@ -187,12 +187,15 @@ class Response
      *
      * @param string $response_str
      * @return string
+     * @throws InvalidArgumentException
      */
     private function extractVersion(string $response_str): string
     {
-        preg_match("|^HTTP/([\dx]+) \d+|", $response_str, $m);
+        if (!preg_match('|^HTTP/(\d+(?:\.\d+)?) \d+|', $response_str, $m)) {
+            throw new InvalidArgumentException('Unable to determine the HTTP version of the response');
+        }
 
-        return $m[1] ?? '';
+        return $m[1];
     }
 
     /**
@@ -203,7 +206,7 @@ class Response
      */
     private function extractMessage(string $response_str): string
     {
-        preg_match("|^HTTP/[\dx]+ \d+ ([^\r\n]+)|", $response_str, $m);
+        preg_match('|^HTTP/\d+(?:\.\d+)? \d+ ([^\r\n]+)|', $response_str, $m);
 
         return $m[1] ?? '';
     }
