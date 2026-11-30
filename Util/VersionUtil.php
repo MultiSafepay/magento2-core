@@ -63,7 +63,7 @@ class VersionUtil
      */
     public function getPluginVersion(): string
     {
-        return '4.4.1';
+        return '4.4.2';
     }
 
     /**

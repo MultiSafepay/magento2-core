@@ -5,8 +5,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [3.21.2] - 2026-11-30
+### Fixed
+- PLGMAG2V2-927: Fix credit memo adjustment sign when building refund adjustment item.
+- PLGMAG2V2-928: Fix Response::extractVersion/extractMessage fail on HTTP/1.1, breaking payments with nyholm/psr7 >= 1.8.3, thanks to @hostep
+
+### Changed
+- DAVAMS-1065: Upgrade Billink payment icon
+
 ### Security
-- PLGMAG2V2-924: Secure token is now an HMAC bound to the full order increment ID (prefix `v2.`). Previously only the first 16 characters of the increment ID were taken into account, so with long custom increment IDs a token could validate other orders. Tokens issued by earlier versions are only accepted for increment IDs shorter than 16 characters (not affected by the issue); for IDs of 16 characters or more they are rejected.
+- PLGMAG2V2-924: Secure token only depends on the first 16 characters of the order increment ID, thanks to @lbajsarowicz
 
 ## [3.21.1] - 2026-11-10
 ### Changed
