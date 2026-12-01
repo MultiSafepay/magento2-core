@@ -18,7 +18,6 @@ namespace MultiSafepay\ConnectCore\Service\Process;
 use Exception;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Sales\Api\Data\TransactionInterface;
-use Magento\Sales\Api\TransactionRepositoryInterface;
 use Magento\Sales\Model\Order;
 use Magento\Sales\Model\Order\Payment;
 use MultiSafepay\ConnectCore\Config\Config;
@@ -46,28 +45,20 @@ class CreateInvoice implements ProcessInterface
     private $config;
 
     /**
-     * @var TransactionRepositoryInterface
-     */
-    private $transactionRepository;
-
-    /**
      * CreateInvoice constructor
      *
      * @param CaptureUtil $captureUtil
      * @param Config $config
      * @param Logger $logger
-     * @param TransactionRepositoryInterface $transactionRepository
      */
     public function __construct(
         CaptureUtil $captureUtil,
         Config $config,
-        Logger $logger,
-        TransactionRepositoryInterface $transactionRepository
+        Logger $logger
     ) {
         $this->captureUtil = $captureUtil;
         $this->config = $config;
         $this->logger = $logger;
-        $this->transactionRepository = $transactionRepository;
     }
 
     /**
@@ -159,8 +150,9 @@ class CreateInvoice implements ProcessInterface
             );
         }
 
-        $this->transactionRepository->save($paymentTransaction);
-        $this->logger->logInfoForNotification($orderId, 'Transaction saved', $transaction);
+        // The transaction is a related object of the order, so it is saved together with the order and the invoice.
+        // Saving it here would persist it before the order, and a failing order save would leave it behind.
+        $this->logger->logInfoForNotification($orderId, 'Transaction added to the order', $transaction);
 
         return [StatusOperationInterface::SUCCESS_PARAMETER => true];
     }
