@@ -102,17 +102,19 @@ class PriceUtil
             return 0.0;
         }
 
+        $discountDivisor = $this->applyTaxAfterDiscount($storeId) ? 1.0 : 1 + ($item->getTaxPercent() / 100);
+
         if ($this->config->useBaseCurrency($storeId)) {
-            return ($item->getBaseRowTotal() - $item->getBaseDiscountAmount()
+            return ($item->getBaseRowTotal() - $item->getBaseDiscountAmount() / $discountDivisor
                     + $item->getBaseDiscountTaxCompensationAmount()) / $orderedQuantity;
         }
 
-        return ($item->getRowTotal() - $item->getDiscountAmount()
+        return ($item->getRowTotal() - $item->getDiscountAmount() / $discountDivisor
                 + $item->getDiscountTaxCompensationAmount()) / $orderedQuantity;
     }
 
     /**
-     * Returns the incl-tax unit price derived from the row total so that
+     * Derive the unit price excluding tax from the tax-inclusive row total.
      *
      * @param OrderItemInterface $item
      * @param $storeId
@@ -126,7 +128,11 @@ class PriceUtil
         }
 
         $addedTaxPercentage = 1 + ($item->getTaxPercent() / 100);
-        $discountScaleFactor = $this->catalogPriceIncludesTax($storeId) ? 1.0 : $addedTaxPercentage;
+        $discountScaleFactor = $this->getDiscountScaleFactor(
+            $storeId,
+            MagentoConfig::CONFIG_XML_PATH_PRICE_INCLUDES_TAX,
+            $addedTaxPercentage
+        );
 
         if ($this->config->useBaseCurrency($storeId)) {
             return (($item->getBaseRowTotalInclTax() - $item->getBaseDiscountAmount() * $discountScaleFactor) /
@@ -138,16 +144,13 @@ class PriceUtil
     }
 
     /**
-     * Returns true when the catalog price configuration is set to "Including Tax"
-     * (tax/calculation/price_includes_tax = 1).
-     *
      * @param $storeId
      * @return bool
      */
-    private function catalogPriceIncludesTax($storeId): bool
+    private function applyTaxAfterDiscount($storeId): bool
     {
         return (bool)$this->scopeConfig->getValue(
-            MagentoConfig::CONFIG_XML_PATH_PRICE_INCLUDES_TAX,
+            MagentoConfig::CONFIG_XML_PATH_APPLY_AFTER_DISCOUNT,
             ScopeInterface::SCOPE_STORE,
             $storeId
         );
@@ -174,7 +177,7 @@ class PriceUtil
     }
 
     /**
-     * Returns the shipping unit price (excl tax) derived from the order's shipping amounts so that
+     * Derive the shipping price excluding tax from the order's shipping amounts.
      *
      * @param OrderInterface $order
      * @return float
@@ -183,9 +186,11 @@ class PriceUtil
     public function getShippingUnitPrice(OrderInterface $order): float
     {
         $shippingTaxRate = 1 + ($this->taxUtil->getShippingTaxRate($order) / 100);
-        $discountScaleFactor = $this->discountAppliedOnInclTaxPrices($order->getStoreId())
-            ? 1.0
-            : $shippingTaxRate;
+        $discountScaleFactor = $this->getDiscountScaleFactor(
+            $order->getStoreId(),
+            MagentoConfig::CONFIG_XML_PATH_SHIPPING_INCLUDES_TAX,
+            $shippingTaxRate
+        );
 
         if ($this->config->useBaseCurrency($order->getStoreId())) {
             if ($order->getBaseShippingInclTax() === $order->getBaseShippingAmount()) {
@@ -205,18 +210,18 @@ class PriceUtil
     }
 
     /**
-     * Returns true when the discount is applied on prices including tax (tax/calculation/discount_tax = 1)
+     * Scale the discount only when it reduces the amount subject to tax.
      *
      * @param $storeId
-     * @return bool
+     * @param string $priceIncludesTaxPath
+     * @param float $taxMultiplier
+     * @return float
      */
-    private function discountAppliedOnInclTaxPrices($storeId): bool
+    private function getDiscountScaleFactor($storeId, string $priceIncludesTaxPath, float $taxMultiplier): float
     {
-        return (bool)$this->scopeConfig->getValue(
-            MagentoConfig::CONFIG_XML_PATH_DISCOUNT_TAX,
-            ScopeInterface::SCOPE_STORE,
-            $storeId
-        );
+        $includesTax = $this->scopeConfig->getValue($priceIncludesTaxPath, ScopeInterface::SCOPE_STORE, $storeId);
+
+        return !$includesTax && $this->applyTaxAfterDiscount($storeId) ? $taxMultiplier : 1.0;
     }
 
     /**
