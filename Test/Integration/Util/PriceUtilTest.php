@@ -21,6 +21,7 @@ use Exception;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Quote\Api\Data\CartItemInterface;
+use Magento\Sales\Api\Data\OrderInterface;
 use Magento\Sales\Api\Data\OrderItemInterface;
 use Magento\Tax\Model\Config;
 use MultiSafepay\ConnectCore\Config\Config as MultiSafepayConfig;
@@ -104,6 +105,24 @@ class PriceUtilTest extends AbstractTestCase
     }
 
     /**
+     * @magentoConfigFixture default_store multisafepay/general/use_base_currency 0
+     * @magentoConfigFixture default_store tax/calculation/shipping_includes_tax 0
+     * @magentoConfigFixture default_store tax/calculation/discount_tax 1
+     * @magentoConfigFixture default_store tax/calculation/apply_after_discount 1
+     */
+    public function testShippingTaxAppliesToDiscountedShippingAmount(): void
+    {
+        $order = $this->getObjectManager()->create(OrderInterface::class);
+        $order->setStoreId(1)
+            ->setShippingAmount(10.0)
+            ->setShippingInclTax(12.10)
+            ->setShippingDiscountAmount(5.0);
+
+        $price = $this->getPriceUtilWithShippingTaxRate(21)->getShippingUnitPrice($order);
+        self::assertEqualsWithDelta(6.05, $price * 1.21, 0.0001);
+    }
+
+    /**
      * @magentoDataFixture Magento/Sales/_files/order_with_tax.php
      * @magentoConfigFixture default_store multisafepay/general/use_base_currency 1
      * @throws LocalizedException
@@ -180,8 +199,7 @@ class PriceUtilTest extends AbstractTestCase
      * Apply Discount On Prices = Including Tax
      * Orders, Invoices, Credit Memos Display Settings = Including Tax
      *
-     * When catalog prices exclude tax, row_total_incl_tax is stored without
-     * the discount, so getUnitPrice must use the excl-tax formula to reconcile.
+     * Tax is calculated before the discount, so the full tax amount is retained.
      *
      * @magentoDbIsolation enabled
      * @magentoAppIsolation enabled
@@ -200,7 +218,7 @@ class PriceUtilTest extends AbstractTestCase
         ]);
 
         self::assertEqualsWithDelta(
-            $this->getExpectedBaseUnitPriceExclTax($orderItem),
+            $this->getExpectedBaseUnitPriceInclTax($orderItem),
             $this->priceUtil->getUnitPrice($orderItem, (int)$orderItem->getStoreId()),
             0.01
         );
@@ -208,7 +226,6 @@ class PriceUtilTest extends AbstractTestCase
 
     /**
      * Displaying both should still prefer incl-tax amounts.
-     * For excl-tax catalog prices the result equals the excl-tax formula.
      *
      * @magentoDbIsolation enabled
      * @magentoAppIsolation enabled
@@ -227,10 +244,27 @@ class PriceUtilTest extends AbstractTestCase
         ]);
 
         self::assertEqualsWithDelta(
-            $this->getExpectedBaseUnitPriceExclTax($orderItem),
+            $this->getExpectedBaseUnitPriceInclTax($orderItem),
             $this->priceUtil->getUnitPrice($orderItem, (int)$orderItem->getStoreId()),
             0.01
         );
+    }
+
+    /**
+     * @magentoConfigFixture default_store multisafepay/general/use_base_currency 0
+     * @magentoConfigFixture default_store tax/calculation/price_includes_tax 0
+     * @magentoConfigFixture default_store tax/calculation/apply_after_discount 0
+     * @magentoConfigFixture default_store tax/sales_display/price 1
+     */
+    public function testExclTaxUnitPriceKeepsTaxCalculatedBeforeDiscount(): void
+    {
+        $item = $this->getObjectManager()->create(OrderItemInterface::class);
+        $item->setQtyOrdered(1)
+            ->setTaxPercent(21.0)
+            ->setRowTotal(100.0)
+            ->setDiscountAmount(10.0);
+
+        self::assertEqualsWithDelta(111.0, $this->priceUtil->getUnitPrice($item, 1) * 1.21, 0.0001);
     }
 
     /**
@@ -376,6 +410,7 @@ class PriceUtilTest extends AbstractTestCase
      * @magentoDbIsolation enabled
      * @magentoAppIsolation enabled
      * @magentoConfigFixture default_store tax/calculation/price_includes_tax 0
+     * @magentoConfigFixture default_store tax/calculation/apply_after_discount 1
      */
     public function testUnitPriceWith21PercentTaxAndQty4ReconcilesWithRowTotal(): void
     {
